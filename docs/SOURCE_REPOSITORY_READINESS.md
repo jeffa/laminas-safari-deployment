@@ -18,16 +18,16 @@ same thing as an approved dump.
 
 ## Status summary
 
-| Area | Current finding | Status | Next action |
+| Area | Current finding | Status | Next action | Resolution
 | --- | --- | --- | --- |
-| CAPTCHA | Existing keys reject `localhost` and `127.0.0.1` | Open | Create dedicated local keys or document that CAPTCHA is tested only in QA/Integration |
-| Mercury payments | `MERCURY_MODE=mock` has no effect | Decision required | Implement a real mock adapter or explicitly prohibit local payment testing |
-| Payment return URLs | DEV URLs can redirect local testing to the external DEV site | Open | Separate local, QA, DEV, and production URL profiles |
-| Database hostname | Source defaults to `localhost`; Compose requires `db` | Ready with contract | Preserve the runtime override and document it as mandatory |
-| PHP runtime | Original source Dockerfile lacks required extensions | Ready with deployment ownership | Keep the deployment Dockerfile as the canonical runtime definition |
-| Composer autoloading | Legacy PSR-4 warnings were found and cleaned up | Verify in source repo | Preserve the cleanup and require a warning review in CI |
-| Writable paths | Apache needs cache and generated-document write access | Ready with runtime contract | Preserve explicit directory creation and ownership in the image |
-| Database privacy | Development dump has not received formal sensitive-data approval | Blocking | Obtain approval, sanitize, or replace the dump |
+| CAPTCHA | Existing keys reject `localhost` and `127.0.0.1` | Open | Create dedicated local keys or document that CAPTCHA is tested only in QA/Integration | no current QA/Integration, only use in production these are in defines.local (as well as SMPTE)
+| Mercury payments | `MERCURY_MODE=mock` has no effect | Decision required | Implement a real mock adapter or explicitly prohibit local payment testing | neither for now, the Mecury secrets are stored in the database
+| Payment return URLs | DEV URLs can redirect local testing to the external DEV site | Open | Separate local, QA, DEV, and production URL profiles | the return URLs are defined in defines.local 
+| Database hostname | Source defaults to `localhost`; Compose requires `db` | Ready with contract | Preserve the runtime override and document it as mandatory | do we need to take action on this one?
+| PHP runtime | Original source Dockerfile lacks required extensions | Ready with deployment ownership | Keep the deployment Dockerfile as the canonical runtime definition | do we need to take action on this one?
+| Composer autoloading | Legacy PSR-4 warnings were found and cleaned up | Verify in source repo | Preserve the cleanup and require a warning review in CI | does this apply to us? how? please refresh our memory on the Legacy PSR-4 warnings
+| Writable paths | Apache needs cache and generated-document write access | Ready with runtime contract | Preserve explicit directory creation and ownership in the image | what do we need to do here?
+| Database privacy | Development dump has not received formal sensitive-data approval | Blocking | Obtain approval, sanitize, or replace the dump | who provides the approval? our database secrets currently live in config/autoload/local.php
 
 ## Work that can be completed now
 
@@ -76,6 +76,7 @@ shared DEV, and Production. Each profile should make the following explicit:
 - database host and database source;
 - public application URL;
 - payment endpoints and whether payment testing is permitted;
+    NOTE: payment mode is determined by DEMO_MODE flag as defined in defines.local.php
 - CAPTCHA key type and authorized domains;
 - document-storage paths;
 - email behavior and recipient safeguards.
