@@ -1,161 +1,183 @@
-# Milestone 5 Prerequisite: Source Repository Readiness
+# Private Source Repository TODO Checklist
 
-This checklist prepares the Laminas application source for its private GitHub
-repository and for the production-ready image and release path in milestone 5.
+This checklist prepares the latest Laminas application source from the shared
+DEV server for a private GitHub repository and an initial Git-based deployment
+to DEV and Production.
 
-The Developer Docker project is already functioning. This document records the
-remaining work needed to make the application source reproducible, safe to
-share with approved developers, and compatible with the deployment project.
+The immediate goal is source control and repeatable Git deployment. Building
+Docker images, publishing to ECR, creating QA profiles, and replacing the
+existing deployment process are future work and are intentionally outside this
+checklist.
 
-## Readiness gate
+## Current first gate
 
-Milestone 5 should not consume the new source repository until all required
-items below are complete or explicitly accepted by the project owner.
+For the initial repository creation, the only required objective is safe source
+handling: real secrets and sensitive runtime data must remain outside Git. The
+later deployment and runtime checks remain in this document for follow-up work,
+but they are not blockers for creating the private repository.
 
-The development database dump must not be distributed broadly until its
-privacy review is formally approved. A technically working dump is not the
-same thing as an approved dump.
+## Agreed scope
 
-## Status summary
+- [ ] Use the latest approved application source from DEV.
+- [ ] Create a private GitHub repository for the application source.
+- [ ] Keep the deployment project separate from the application source.
+- [ ] Plan deployment by selecting and recording a Git commit.
+- [ ] Preserve the existing DEV and Production environment boundary.
+- [ ] Keep real configuration and secrets on the servers, outside Git.
 
-| Area | Current finding | Status | Next action | Resolution
-| --- | --- | --- | --- |
-| CAPTCHA | Existing keys reject `localhost` and `127.0.0.1` | Open | Create dedicated local keys or document that CAPTCHA is tested only in QA/Integration | no current QA/Integration, only use in production these are in defines.local (as well as SMPTE)
-| Mercury payments | `MERCURY_MODE=mock` has no effect | Decision required | Implement a real mock adapter or explicitly prohibit local payment testing | neither for now, the Mecury secrets are stored in the database
-| Payment return URLs | DEV URLs can redirect local testing to the external DEV site | Open | Separate local, QA, DEV, and production URL profiles | the return URLs are defined in defines.local 
-| Database hostname | Source defaults to `localhost`; Compose requires `db` | Ready with contract | Preserve the runtime override and document it as mandatory | do we need to take action on this one?
-| PHP runtime | Original source Dockerfile lacks required extensions | Ready with deployment ownership | Keep the deployment Dockerfile as the canonical runtime definition | do we need to take action on this one?
-| Composer autoloading | Legacy PSR-4 warnings were found and cleaned up | Verify in source repo | Preserve the cleanup and require a warning review in CI | does this apply to us? how? please refresh our memory on the Legacy PSR-4 warnings
-| Writable paths | Apache needs cache and generated-document write access | Ready with runtime contract | Preserve explicit directory creation and ownership in the image | what do we need to do here?
-| Database privacy | Development dump has not received formal sensitive-data approval | Blocking | Obtain approval, sanitize, or replace the dump | who provides the approval? our database secrets currently live in config/autoload/local.php
+## 1. Freeze and obtain the source
 
-## Work that can be completed now
+- [ ] Agree on a short source freeze window with the team.
+- [ ] Confirm that the latest DEV source has been copied or archived.
+- [ ] Record when the source was obtained and who approved it.
+- [ ] Preserve the current DEV source separately until the first repository
+      version has been verified.
+- [ ] Confirm whether any files are generated, temporary, or maintained only
+      by the hosting provider.
 
-### 1. Prepare the private source repository
+## 2. Inspect before committing
 
-When the private GitHub repository is available:
+- [ ] Search the source for passwords, API keys, private keys, tokens, and
+      environment-specific credentials.
+- [ ] Exclude the real `config/autoload/local.php` and `defines.local.php` from
+      Git if they contain database, SMTP, CAPTCHA, Mercury, or other secrets.
+- [ ] Remove or exclude database dumps, generated documents, logs, caches,
+      archives, uploaded files, and local IDE files.
+- [ ] Check for customer or production data embedded in fixtures, exports,
+      test files, or example files.
+- [ ] Review payment response samples and diagnostic files for sensitive data.
+- [ ] Obtain a second-person review of the proposed initial repository
+      contents before the first push.
 
-1. Import the current Laminas source from the approved working copy.
-2. Preserve the PSR-4 cleanup that removed or corrected legacy files and
-   filenames.
-3. Add a source `.gitignore` that excludes local environment files, database
-   dumps, generated documents, logs, caches, and archives.
-4. Add a source `README.md` explaining that deployment is performed by the
-   separate `laminas-safari-deployment` project.
-5. Protect the default branch and require review for source changes.
+## 3. Preserve safe configuration templates
 
-The source repository must not receive SMTP passwords, database passwords,
-CAPTCHA secret keys, payment credentials, production dumps, or private runtime
-configuration.
+- [ ] Create a safe configuration example containing variable names and
+      placeholders, but no real values.
+- [ ] Document which values must be supplied separately for DEV and Production:
+      database connection, SMTP, CAPTCHA, Mercury configuration, base URLs,
+      and document paths.
+- [ ] Document that DEV and Production use their own existing
+      `local.php`/`defines.local.php` values outside Git.
+- [ ] Confirm that CAPTCHA keys remain server-side and are not intended for
+      local development.
+- [ ] Document that payment behavior continues to be controlled by the
+      existing `DEMO_MODE` configuration.
+- [ ] Document the DEV and Production payment return URLs without committing
+      credentials or private configuration.
 
-### 2. Preserve the runtime contract
+## 4. Later: Resolve the Composer PSR-4 findings
 
-The deployment image is the proven runtime definition. The source repository
-should provide application code; the deployment project should continue to
-own the Dockerfile, required PHP extensions, Apache setup, Composer install,
-runtime links, writable-directory ownership, and image publication.
+Composer previously reported warnings during optimized autoload generation for
+legacy files such as:
 
-The application must support these runtime-supplied values without requiring
-developers to edit source files:
+- PHPMailer classes stored below the application namespace tree;
+- filenames containing spaces; and
+- incorrectly named files or classes such as `InventooryItem1.php`.
 
-- database hostname, database name, username, and password;
-- application base URL and environment mode;
-- CAPTCHA public and private configuration;
-- SMTP configuration;
-- Mercury endpoint and payment-mode configuration;
-- document and generated-file paths.
+These warnings caused Composer to skip the affected files. This deployment
+project did not author a dedicated cleanup of those legacy files. Therefore:
 
-The Compose database hostname is `db`, not `localhost`. This is a deployment
-contract, not a source-code default that should be silently relied upon.
+- [ ] Run Composer autoload generation against the latest DEV source.
+- [ ] Record the exact warnings, if any.
+- [ ] Determine whether each warning concerns active application code or an
+      unused legacy/tutorial/backup file.
+- [ ] Preserve any cleanup already present in the latest DEV source.
+- [ ] If an active class still produces a warning, correct its filename,
+      namespace, class name, or autoload configuration before committing.
+- [ ] If an unused legacy file produces a warning, remove it from the source
+      repository or exclude it from the relevant autoload scope.
+- [ ] Repeat Composer autoload generation and record a clean result or an
+      explicitly accepted list of harmless warnings.
 
-### 3. Add configuration profiles
+The goal is not to redesign the application. The goal is to ensure that the
+source repository does not silently omit active classes during dependency
+installation.
 
-Create documented, non-secret profiles for Local Docker, QA/Integration,
-shared DEV, and Production. Each profile should make the following explicit:
+## 5. Create the private GitHub repository
 
-- database host and database source;
-- public application URL;
-- payment endpoints and whether payment testing is permitted;
-    NOTE: payment mode is determined by DEMO_MODE flag as defined in defines.local.php
-- CAPTCHA key type and authorized domains;
-- document-storage paths;
-- email behavior and recipient safeguards.
+- [ ] Create the repository under the business GitHub account or organization.
+- [ ] Set repository visibility to **Private**.
+- [ ] Add the business description and ownership information.
+- [ ] Add approved collaborators or teams with the minimum required access.
+- [ ] Enable branch protection for the default branch.
+- [ ] Require pull requests and review before merging, where practical.
+- [ ] Enable secret scanning and push protection if available under the GitHub
+      plan.
+- [ ] Do not upload `.env` files, server configuration, database dumps, or
+      credentials while creating the repository.
 
-Profiles should contain placeholders or references to a secret manager, not
-real credentials.
+## 6. Prepare the initial repository contents
 
-### 4. Resolve the CAPTCHA policy
+- [ ] Add a source-focused `.gitignore`.
+- [ ] Add a `README.md` describing the application and the DEV/Production
+      configuration boundary.
+- [ ] Add safe configuration examples.
+- [ ] Add the approved application source from DEV.
+- [ ] Do not add the deployment project's Dockerfile, Compose files, Terraform,
+      AWS policies, or ECR workflow unless separately approved.
+- [ ] Review `git status` and the complete file list before committing.
+- [ ] Commit with a message identifying the source snapshot and DEV date.
+- [ ] Have the initial commit reviewed before pushing it.
 
-Choose one supported policy:
+## 7. Later: Test Git-based DEV deployment
 
-1. Dedicated local CAPTCHA keys authorize `localhost` and `127.0.0.1`.
-2. Local development bypasses CAPTCHA through an explicit, safe development
-   mode while QA/Integration performs real CAPTCHA testing.
-3. CAPTCHA testing is prohibited locally and documented as QA/Integration-only.
+- [ ] Back up the current DEV source and configuration before changing it.
+- [ ] Record the current DEV version or file state for rollback.
+- [ ] Clone or fetch the private repository on the DEV server using an
+      approved authentication method.
+- [ ] Check out the reviewed commit explicitly.
+- [ ] Restore the DEV-only configuration outside the repository.
+- [ ] Install or verify dependencies using the documented DEV procedure.
+- [ ] Clear application caches as required.
+- [ ] Verify Apache rewrite rules and writable directories.
+- [ ] Test the home page, login, password reset, email delivery, and a waiver
+      workflow when test events are available.
+- [ ] Confirm the SOAP endpoints used by the franchise integration programs
+      still respond as expected.
+- [ ] Record the deployed commit and test results.
 
-The application must not present a setting that appears to enable local CAPTCHA
-testing while continuing to use keys unauthorized for the local domain.
+## 8. Later: Define the first Production Git deployment
 
-### 5. Resolve the Mercury policy
+- [ ] Identify the Production maintenance window and approval authority.
+- [ ] Confirm the Production server has a safe rollback copy.
+- [ ] Confirm Production configuration remains outside Git.
+- [ ] Confirm database backups and rollback procedures are current.
+- [ ] Check out the exact commit that passed DEV testing.
+- [ ] Do not deploy uncommitted files or a newer untested branch.
+- [ ] Clear only the caches that require clearing.
+- [ ] Run the agreed Production smoke test.
+- [ ] Record the deployed commit, deployment time, operator, and result.
 
-`MERCURY_MODE=mock` currently has no application effect. Before milestone 5
-continues, choose one policy:
+## 9. Initial repository acceptance criteria
 
-- implement and test a real mock payment adapter; or
-- remove or rename the unsupported mock setting and document that payment
-  testing occurs only in QA/Integration using the appropriate sandbox endpoint.
+The initial private repository task is complete when:
 
-Until a real adapter exists, the second option is the safer and more truthful
-policy.
+- [ ] The latest approved DEV source is in a private GitHub repository.
+- [ ] No secrets, credentials, database dumps, or unapproved customer data are
+      present.
+- [ ] DEV and Production configuration remain outside Git.
+- [ ] The initial repository commit has been reviewed.
 
-### 6. Verify runtime filesystem behavior
+The following are later deployment-readiness criteria, not blockers for the
+initial private repository:
 
-The image build and startup checks must verify that the web process can write
-only to the directories that require it, including Laminas cache and generated
-documents. The source repository should not require the entire application
-tree to be writable.
+- [ ] DEV has been deployed successfully from a selected Git commit.
+- [ ] The DEV commit and test results are recorded.
+- [ ] Production can be deployed from that same reviewed commit.
+- [ ] A rollback commit or known-good source copy is available.
 
-## Required verification after source import
+## Deferred work
 
-Run these checks from the deployment project using the imported source:
+The following are intentionally not blockers for creating the private source
+repository:
 
-1. Build the image with the proven deployment Dockerfile.
-2. Confirm Composer optimized-autoloader generation does not introduce new
-   PSR-4 warnings.
-3. Start the local Compose stack with the database hostname set to `db`.
-4. Confirm the application can create cache files and generated documents.
-5. Confirm CAPTCHA behavior matches the selected local policy.
-6. Confirm payment return URLs remain inside the selected environment.
-7. Run the existing password-reset and waiver smoke tests.
-8. Record the source commit, source archive checksum, image tag/digest, and
-   database fixture checksum using the release baseline wizard.
+- [ ] Docker image construction and ECR publication.
+- [ ] Automated GitHub Actions deployment.
+- [ ] Additional QA or Integration environment profiles.
+- [ ] A local CAPTCHA implementation or local CAPTCHA keys.
+- [ ] A Mercury mock adapter.
+- [ ] Formal approval or distribution of a development database dump.
+- [ ] Replacing the existing DEV/Production hosting arrangement.
 
-## Acceptance criteria
-
-This prerequisite is complete when:
-
-- the source is in the private GitHub repository;
-- no secrets or unapproved sensitive data are present;
-- the PSR-4 cleanup is preserved;
-- the deployment image builds from the imported source without unexplained
-  Composer warnings;
-- runtime configuration works with the Compose database service named `db`;
-- writable paths work with explicit ownership;
-- CAPTCHA and Mercury behavior are documented and truthful;
-- local payment return URLs cannot silently redirect to shared DEV;
-- the development database dump is approved, sanitized, or replaced; and
-- a release baseline has been recorded.
-
-## Ownership and boundaries
-
-| Responsibility | Project |
-| --- | --- |
-| Laminas application source and business logic | Private source repository |
-| Developer editing workflow | Separate Developer Docker project |
-| Proven runtime image and required PHP extensions | `laminas-safari-deployment` |
-| ECR publication and release traceability | `laminas-safari-deployment` |
-| Environment secrets and runtime values | AWS/host secret configuration |
-| Database privacy approval | Project owner and business/data steward |
-
-This separation prevents the source repository from becoming a second,
-undocumented deployment system while keeping the developer workflow simple.
+Those items can be planned after source control and the basic Git deployment
+process are working.
