@@ -3,13 +3,10 @@ name: Build and publish Laminas application image
 on:
   workflow_dispatch:
     inputs:
-      source_archive_url:
-        description: Short-lived URL for the ignored Laminas source archive
+      source_ref:
+        description: Source repository branch, tag, or commit to build
         required: true
-        type: string
-      source_archive_sha256:
-        description: SHA-256 checksum of the source archive
-        required: true
+        default: main
         type: string
 
 permissions:
@@ -21,6 +18,7 @@ env:
   AWS_ROLE_ARN: arn:aws:iam::767397722370:role/GitHubActionsLaminasEcrPublisher
   ECR_REGISTRY: 767397722370.dkr.ecr.us-east-1.amazonaws.com
   ECR_REPOSITORY: laminas-safari
+  SOURCE_REPOSITORY: Safari-Run/laminas-safari-run
 
 jobs:
   build:
@@ -29,20 +27,14 @@ jobs:
       - name: Check out deployment configuration
         uses: actions/checkout@v6
 
-      - name: Download and verify source archive
-        env:
-          SOURCE_ARCHIVE_URL: ${{ inputs.source_archive_url }}
-          SOURCE_ARCHIVE_SHA256: ${{ inputs.source_archive_sha256 }}
-        run: |
-          set -Eeuo pipefail
-          [[ "$SOURCE_ARCHIVE_SHA256" =~ ^[0-9a-fA-F]{64}$ ]]
-          archive="$RUNNER_TEMP/laminas-app.tar.gz"
-          curl --fail --location --silent --show-error \
-            --output "$archive" "$SOURCE_ARCHIVE_URL"
-          printf '%s  %s\n' "$SOURCE_ARCHIVE_SHA256" "$archive" | sha256sum --check --strict
-          mkdir -p app
-          tar -xzf "$archive" -C app --strip-components=1
-          test -f app/composer.json
+      - name: Check out application source
+        id: source
+        uses: actions/checkout@v6
+        with:
+          repository: ${{ env.SOURCE_REPOSITORY }}
+          ref: ${{ inputs.source_ref }}
+          token: ${{ secrets.SOURCE_REPO_READ_TOKEN }}
+          path: app
 
       - name: Configure AWS credentials
         uses: aws-actions/configure-aws-credentials@v6.3.0
@@ -66,7 +58,7 @@ jobs:
           context: .
           file: ./Dockerfile
           platforms: linux/amd64,linux/arm64
-          tags: ${{ env.ECR_REGISTRY }}/${{ env.ECR_REPOSITORY }}:${{ github.sha }}
+          tags: ${{ env.ECR_REGISTRY }}/${{ env.ECR_REPOSITORY }}:${{ steps.source.outputs.commit }}
           push: true
           provenance: mode=max
           sbom: true
