@@ -7,6 +7,9 @@ This is a developer onboarding workflow. It does not require the developer to
 build or publish images, access EC2, or receive AWS credentials that can modify
 infrastructure.
 
+Before starting, complete the [Developer Runtime Preflight](DEVELOPER_RUNTIME_PREFLIGHT.md)
+checklist so the required local values and secrets are gathered first.
+
 ## Related AWS access guide
 
 If AWS read-only ECR access has not yet been created, follow the [Developer AWS
