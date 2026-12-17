@@ -53,11 +53,6 @@ fi
 deployment_sha="$(prompt_value 'Deployment project commit SHA' "$default_commit")"
 valid_commit_sha "$deployment_sha" || die 'Deployment SHA must be 40 hexadecimal characters.'
 
-source_file="$(prompt_value 'Source archive path' "$project_dir/input/laminas-app.tar.gz")"
-[[ -f "$source_file" ]] || die "Source archive not found: $source_file"
-source_sha="$(sha256_file "$source_file")"
-echo "Source archive SHA-256: $source_sha"
-
 database_file="$(prompt_value 'Database dump path' "$project_dir/input/horsesns_safari-dev.sql.gz")"
 [[ -f "$database_file" ]] || die "Database dump not found: $database_file"
 database_sha="$(sha256_file "$database_file")"
@@ -71,6 +66,8 @@ image_ref="$(prompt_value 'ECR image reference' "$default_image")"
 [[ -n "$image_ref" ]] || die 'An image reference is required.'
 
 image_tag="$(sed 's/.*://' <<< "$image_ref")"
+source_commit="$(prompt_value 'Source repository commit SHA' "$image_tag")"
+valid_commit_sha "$source_commit" || die 'Source commit SHA must be 40 hexadecimal characters.'
 image_digest=''
 if command -v docker >/dev/null 2>&1 && docker image inspect "$image_ref" >/dev/null 2>&1; then
     repo_digest="$(docker image inspect "$image_ref" --format '{{index .RepoDigests 0}}' 2>/dev/null || true)"
@@ -91,26 +88,31 @@ Recorded: $(date +%Y-%m-%d)
 
 ## Deployment project
 
-```text
+\`\`\`text
 Commit SHA: $deployment_sha
-```
+\`\`\`
 
 ## Application image
 
-```text
+\`\`\`text
 Image reference: $image_ref
 Image tag: $image_tag
 Image digest: $image_digest
-```
+\`\`\`
 
 ## Input payloads
 
-```text
-Source archive: $(basename -- "$source_file")
-Source archive SHA-256: $source_sha
+\`\`\`text
 Database dump: $(basename -- "$database_file")
 Database dump SHA-256: $database_sha
-```
+\`\`\`
+
+## Source repository
+
+\`\`\`text
+Repository: Safari-Run/laminas-safari-run
+Commit SHA: $source_commit
+\`\`\`
 
 ## Validation notes
 
